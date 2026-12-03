@@ -162,3 +162,111 @@ class TripService:
     # JSON dosyasındaki seferleri depoya yükler
     def load_all(self, file_path=None):
         return self.storage.load_into_repository(self.repository, file_path)
+    
+    # Yapılan işlemleri geçmiş listesine kaydeder
+    def _record_action(self, action, trip_id, details=""):
+        self._audit_log.append({
+            "action": action,
+            "trip_id": trip_id,
+            "details": details,
+        })
+
+    # Kayıtlı işlem geçmişini (isteğe bağlı olarak tek sefer için) döndürür
+    def get_audit_log(self, trip_id=None):
+        if trip_id is None:
+            return list(self._audit_log)
+        return [entry for entry in self._audit_log if entry["trip_id"] == trip_id]
+
+    # İşlem geçmişini temizler
+    def clear_audit_log(self):
+        self._audit_log.clear()
+
+    # Planlanan veya devam eden bir seferin sürücüsünü günceller
+    def reassign_driver(self, trip_id, new_driver_name):
+        trip = self.repository.get_by_id(trip_id)
+        if trip.status in ("completed", "cancelled"):
+            raise InvalidTripStatusError(trip.status, "reassign_driver")
+        clean_driver = TripValidator.validate_driver_name(new_driver_name)
+        old_driver = trip.driver_name
+        trip.driver_name = clean_driver
+        updated = self.repository.update(trip)
+        self._record_action("reassign_driver", trip_id, f"{old_driver} -> {clean_driver}")
+        return updated
+
+    # Planlanan bir seferin aracını çakışma ve batarya kontrolüyle değiştirir
+    def reassign_vehicle(self, trip_id, new_vehicle_id, available_battery_kwh=None):
+        trip = self.repository.get_by_id(trip_id)
+        if trip.status != "planned":
+            raise InvalidTripStatusError(trip.status, "reassign_vehicle")
+        clean_vehicle = TripValidator.validate_vehicle_id(new_vehicle_id)
+        if self.repository.has_vehicle_conflict(clean_vehicle, trip.trip_date, exclude_trip_id=trip_id):
+            raise TripConflictError(clean_vehicle, trip.trip_date)
+        if available_battery_kwh is not None:
+            self.check_battery_sufficiency(trip, available_battery_kwh)
+        old_vehicle = trip.vehicle_id
+        trip.vehicle_id = clean_vehicle
+        updated = self.repository.update(trip)
+        self._record_action("reassign_vehicle", trip_id, f"{old_vehicle} -> {clean_vehicle}")
+        return updated
+
+    # Planlanan bir seferin tarihini çakışma kontrolüyle günceller
+    def reschedule_trip(self, trip_id, new_date):
+        trip = self.repository.get_by_id(trip_id)
+        if trip.status != "planned":
+            raise InvalidTripStatusError(trip.status, "reschedule_trip")
+        clean_date = TripValidator.validate_trip_date(new_date)
+        if self.repository.has_vehicle_conflict(trip.vehicle_id, clean_date, exclude_trip_id=trip_id):
+            raise TripConflictError(trip.vehicle_id, clean_date)
+        old_date = trip.trip_date
+        trip.trip_date = clean_date
+        updated = self.repository.update(trip)
+        self._record_action("reschedule_trip", trip_id, f"{old_date} -> {clean_date}")
+        return updated
+
+    # Liste halindeki sefer verilerini topluca oluşturur, başarılı ve hatalıları ayırır
+    def bulk_create_trips(self, trip_payloads):
+        if not isinstance(trip_payloads, list):
+            raise InvalidTripDataError("trip_payloads", "Toplu sefer verisi liste formatında olmalıdır.")
+
+        created = []
+        failed = []
+
+        for item in trip_payloads:
+            try:
+                trip = self.create_trip(
+                    trip_id=item.get("trip_id"),
+                    vehicle_id=item.get("vehicle_id"),
+                    driver_name=item.get("driver_name"),
+                    distance_km=item.get("distance_km"),
+                    trip_date=item.get("trip_date"),
+                    trip_type=item.get("trip_type"),
+                    extra_value=item.get("extra_value"),
+                    available_battery_kwh=item.get("available_battery_kwh"),
+                )
+                created.append(trip)
+                self._record_action("bulk_create", trip.trip_id, "Toplu ekleme başarılı")
+            except Exception as err:
+                failed.append({
+                    "trip_id": item.get("trip_id") if isinstance(item, dict) else None,
+                    "error": str(err),
+                })
+
+        return {"created": created, "failed": failed}
+
+    # Belirli bir aracın (isteğe bağlı tarih aralığındaki) sefer takvimini döndürür
+    def get_vehicle_schedule(self, vehicle_id, start_date=None, end_date=None):
+        trips = self.repository.find_by_vehicle(vehicle_id)
+        if start_date is not None:
+            start = TripValidator.validate_trip_date(start_date)
+            trips = [t for t in trips if t.trip_date >= start]
+        if end_date is not None:
+            end = TripValidator.validate_trip_date(end_date)
+            trips = [t for t in trips if t.trip_date <= end]
+        return sorted(trips, key=lambda t: t.trip_date)
+
+    # Filtrelenmiş veya tüm seferleri CSV dosyasına dışa aktarır
+    def export_trips_csv(self, file_path="trips_report.csv", status=None):
+        trips = self.list_trips(status=status)
+        count = self.storage.export_to_csv(trips, file_path)
+        self._record_action("export_csv", "ALL", f"{count} sefer dışa aktarıldı: {file_path}")
+        return count
