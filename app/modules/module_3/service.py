@@ -20,6 +20,7 @@ class TripService:
     def __init__(self, repository=None, storage=None):
         self.repository = repository if repository is not None else TripRepository()
         self.storage = storage if storage is not None else TripStorage()
+        self._audit_log = []
 
     # Verilen bilgilere göre yeni sefer oluşturur ve depoya ekler
     def create_trip(
