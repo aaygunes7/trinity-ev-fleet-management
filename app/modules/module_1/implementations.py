@@ -1,3 +1,4 @@
+from .repository import VehicleRepository
 from .base import VehicleBase
 
 
@@ -86,3 +87,67 @@ class ElectricMinibus(VehicleBase):
     # Araç türünü döndürür.
     def get_vehicle_type(self):
         return "ElectricMinibus"
+
+    # Araç yönetimi iş kurallarını yürüten servis sınıfı.
+class VehicleService:
+    # Servisi bir repository nesnesiyle başlatır.
+    def __init__(self, repository: VehicleRepository):
+        if not isinstance(repository, VehicleRepository):
+            raise TypeError("Geçerli bir VehicleRepository nesnesi verilmelidir.")
+        self._repository = repository
+
+    # Yeni aracı plaka benzersizliğini kontrol ederek sisteme ekler.
+    def add_vehicle(self, vehicle: VehicleBase):
+        if self.find_by_plate(vehicle.plate) is not None:
+            raise ValueError(f"{vehicle.plate} plakalı araç zaten kayıtlı.")
+        self._repository.add(vehicle)
+        return vehicle
+
+    # Mevcut bir aracın model, batarya veya plaka bilgilerini günceller.
+    def update_vehicle(self, vehicle_id: str, model: str = None, plate: str = None, battery_level: float = None):
+        vehicle = self._repository.get_by_id(vehicle_id)
+        if vehicle is None:
+            raise KeyError(f"{vehicle_id} ID'li araç bulunamadı.")
+        if plate is not None:
+            existing = self.find_by_plate(plate)
+            if existing is not None and existing.vehicle_id != vehicle_id:
+                raise ValueError(f"{plate} plakası başka bir araçta kayıtlı.")
+            vehicle.plate = plate
+        if model is not None:
+            vehicle.model = model
+        if battery_level is not None:
+            vehicle.battery_level = battery_level
+        return vehicle
+
+    # Belirtilen aracın durumunu değiştirir.
+    def change_status(self, vehicle_id: str, new_status: str):
+        vehicle = self._repository.get_by_id(vehicle_id)
+        if vehicle is None:
+            raise KeyError(f"{vehicle_id} ID'li araç bulunamadı.")
+        vehicle.status = new_status
+        return vehicle
+
+    # Plakaya göre araç arar, bulamazsa None döndürür.
+    def find_by_plate(self, plate: str):
+        target = plate.strip().upper()
+        for vehicle in self._repository.get_all():
+            if vehicle.plate == target:
+                return vehicle
+        return None
+
+    # Duruma ve/veya araç türüne göre araçları listeler.
+    def list_vehicles(self, status: str = None, vehicle_type: str = None):
+        vehicles = self._repository.get_all()
+        if status is not None:
+            if status not in VehicleBase.VALID_STATUSES:
+                raise ValueError(f"Geçersiz durum: {status}")
+            vehicles = [v for v in vehicles if v.status == status]
+        if vehicle_type is not None:
+            vehicles = [v for v in vehicles if v.get_vehicle_type() == vehicle_type]
+        return vehicles
+
+    # Bataryası belirtilen yüzdenin altındaki araçları döndürür.
+    def get_low_battery_vehicles(self, threshold: float = 20.0):
+        if not VehicleBase.validate_battery_level(threshold):
+            raise ValueError("Eşik değeri 0 ile 100 arasında olmalıdır.")
+        return [v for v in self._repository.get_all() if v.battery_level < threshold]
