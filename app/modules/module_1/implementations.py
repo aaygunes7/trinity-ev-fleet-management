@@ -151,3 +151,27 @@ class VehicleService:
         if not VehicleBase.validate_battery_level(threshold):
             raise ValueError("Eşik değeri 0 ile 100 arasında olmalıdır.")
         return [v for v in self._repository.get_all() if v.battery_level < threshold]
+    
+    # Verilen araç listesiyle hazır bir servis nesnesi oluşturur.
+    @classmethod
+    def from_vehicle_list(cls, vehicles: list):
+        repo = VehicleRepository()
+        service = cls(repo)
+        for vehicle in vehicles:
+            service.add_vehicle(vehicle)
+        return service
+
+    # Filodaki tüm araçların toplam tahmini menzilini çok biçimlilikle hesaplar.
+    def calculate_total_fleet_range(self):
+        return round(sum(v.calculate_range() for v in self._repository.get_all()), 2)
+
+    # Filodaki tüm araçların tür ve özet bilgilerini çok biçimlilikle listeler.
+    def get_fleet_summary(self):
+        return [f"{v.get_vehicle_type()}: {str(v)} | Menzil: {v.calculate_range()} km" for v in self._repository.get_all()]
+
+    # Verilen araç listesinin ortalama batarya yüzdesini hesaplar.
+    @staticmethod
+    def calculate_average_battery(vehicles: list):
+        if not vehicles:
+            return 0.0
+        return round(sum(v.battery_level for v in vehicles) / len(vehicles), 2)
