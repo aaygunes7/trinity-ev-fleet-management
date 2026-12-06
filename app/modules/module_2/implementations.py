@@ -152,3 +152,86 @@ class FastChargingSession(ChargingSessionBase):
     # Hızlı şarj oturumunun özet metnini döndürür.
     def __str__(self) -> str:
         return f"{super().__str__()} | Tip: DC Hızlı ({self._power_kw} kW, Hizmet: {self._service_fee_tl} TL)"
+
+
+    # Güneş enerjisi destekli şarj oturumlarını temsil eden alt sınıf.
+class SolarChargingSession(ChargingSessionBase):
+    DEFAULT_POWER_KW = 22.0
+    DEFAULT_UNIT_PRICE_TL = 4.20
+    DEFAULT_SOLAR_RATIO = 0.70
+
+    # Güneş enerjili şarj oturumu nesnesini güç, güneş oranı ve birim fiyatla oluşturur.
+    def __init__(self, session_id: str, vehicle_id: str, station_name: str,
+                 session_date: str, start_level: float, target_level: float,
+                 power_kw: float = DEFAULT_POWER_KW,
+                 solar_ratio: float = DEFAULT_SOLAR_RATIO,
+                 unit_price_tl: float = DEFAULT_UNIT_PRICE_TL,
+                 status: str = "planned"):
+        super().__init__(
+            session_id=session_id,
+            vehicle_id=vehicle_id,
+            station_name=station_name,
+            session_date=session_date,
+            start_level=start_level,
+            target_level=target_level,
+            status=status,
+        )
+        self.power_kw = power_kw
+        self.solar_ratio = solar_ratio
+        self.unit_price_tl = unit_price_tl
+
+    # Güneş destekli şarj gücünü (kW) döndürür.
+    @property
+    def power_kw(self) -> float:
+        return self._power_kw
+
+    # Şarj gücünü geçerli aralıkta (7.4 - 50 kW) doğrular ve atar.
+    @power_kw.setter
+    def power_kw(self, value: float):
+        if not (7.4 <= value <= 50.0):
+            raise ValueError("Güneş enerjili şarj gücü 7.4 kW ile 50.0 kW arasında olmalıdır.")
+        self._power_kw = float(value)
+
+    # Enerjinin güneşten karşılanma oranını (0.0 - 1.0) döndürür.
+    @property
+    def solar_ratio(self) -> float:
+        return self._solar_ratio
+
+    # Güneş enerjisi oranını 0 ile 1 aralığında doğrular ve atar.
+    @solar_ratio.setter
+    def solar_ratio(self, value: float):
+        if not (0.0 <= value <= 1.0):
+            raise ValueError("Güneş enerjisi oranı 0.0 ile 1.0 arasında olmalıdır.")
+        self._solar_ratio = float(value)
+
+    # Şebeke/güneş karışık kWh birim fiyatını (TL) döndürür.
+    @property
+    def unit_price_tl(self) -> float:
+        return self._unit_price_tl
+
+    # Birim fiyatın sıfırdan büyük olduğunu doğrular ve atar.
+    @unit_price_tl.setter
+    def unit_price_tl(self, value: float):
+        if value <= 0:
+            raise ValueError("Birim enerji fiyatı sıfırdan büyük olmalıdır.")
+        self._unit_price_tl = float(value)
+
+    # Güneş enerjili şarj için tahmini süreyi dakika cinsinden hesaplar.
+    def calculate_estimated_duration(self, battery_capacity_kwh: float = 75.0) -> float:
+        energy_kwh = self.calculate_energy_kwh(self.get_charge_delta(), battery_capacity_kwh)
+        efficiency = 0.92 - (0.07 * self._solar_ratio)
+        effective_power = self._power_kw * efficiency
+        duration_minutes = (energy_kwh / effective_power) * 60.0
+        return round(duration_minutes, 1)
+
+    # Güneş katkısına göre indirimli toplam şarj maliyetini TL cinsinden hesaplar.
+    def calculate_cost(self, battery_capacity_kwh: float = 75.0) -> float:
+        energy_kwh = self.calculate_energy_kwh(self.get_charge_delta(), battery_capacity_kwh)
+        discount_factor = 1.0 - (self._solar_ratio * 0.50)
+        total_cost = energy_kwh * self._unit_price_tl * discount_factor
+        return round(total_cost, 2)
+
+    # Güneş enerjili şarj oturumunun özet metnini döndürür.
+    def __str__(self) -> str:
+        solar_pct = int(self._solar_ratio * 100)
+        return f"{super().__str__()} | Tip: Güneş Enerjili ({self._power_kw} kW, %{solar_pct} Solar)"
