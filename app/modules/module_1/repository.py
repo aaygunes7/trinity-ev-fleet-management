@@ -1,4 +1,5 @@
 from .base import VehicleBase
+import json
 
 
 # Araç verilerini bellekte yöneten repository sınıfı.
@@ -38,3 +39,42 @@ class VehicleRepository:
     # Belirtilen araç türüne göre araçları filtreleyip döndürür.
     def filter_by_type(self, vehicle_type: str):
         return [v for v in self._vehicles.values() if v.get_vehicle_type() == vehicle_type]
+    
+    # Kayıtlı toplam araç sayısını döndürür.
+    def count(self):
+        return len(self._vehicles)
+
+    # Verilen ID'ye sahip aracın kayıtlı olup olmadığını kontrol eder.
+    def exists(self, vehicle_id: str):
+        return vehicle_id in self._vehicles
+
+    # Araçları durumlarına göre sayarak sözlük olarak döndürür.
+    def count_by_status(self):
+        counts = {status: 0 for status in VehicleBase.VALID_STATUSES}
+        for vehicle in self._vehicles.values():
+            counts[vehicle.status] += 1
+        return counts
+
+    # Araçları türlerine göre sayarak sözlük olarak döndürür.
+    def count_by_type(self):
+        counts = {}
+        for vehicle in self._vehicles.values():
+            v_type = vehicle.get_vehicle_type()
+            counts[v_type] = counts.get(v_type, 0) + 1
+        return counts
+
+    # Tüm araç kayıtlarını belirtilen JSON dosyasına kaydeder.
+    def save_to_json(self, file_path: str):
+        data = [vehicle.to_dict() for vehicle in self._vehicles.values()]
+        with open(file_path, "w", encoding="utf-8") as file:
+            json.dump(data, file, ensure_ascii=False, indent=4)
+
+    # Belirtilen JSON dosyasındaki ham araç kayıtlarını okur.
+    def load_raw_from_json(self, file_path: str):
+        try:
+            with open(file_path, "r", encoding="utf-8") as file:
+                return json.load(file)
+        except FileNotFoundError:
+            raise FileNotFoundError(f"JSON dosyası bulunamadı: {file_path}")
+        except json.JSONDecodeError:
+            raise ValueError(f"Geçersiz JSON formatı: {file_path}")
