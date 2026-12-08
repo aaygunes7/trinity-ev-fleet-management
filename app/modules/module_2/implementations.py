@@ -1,5 +1,8 @@
 from .base import ChargingSessionBase
 
+from typing import Dict, List
+from .repository import ChargingRepository
+
 
 # AC (Alternatif Akım) yavaş şarj oturumlarını temsil eden alt sınıf.
 class SlowChargingSession(ChargingSessionBase):
@@ -235,3 +238,67 @@ class SolarChargingSession(ChargingSessionBase):
     def __str__(self) -> str:
         solar_pct = int(self._solar_ratio * 100)
         return f"{super().__str__()} | Tip: Güneş Enerjili ({self._power_kw} kW, %{solar_pct} Solar)"
+
+
+    # Şarj oturumlarının iş mantığını, durum geçişlerini ve raporlamasını yöneten servis sınıfı.
+class ChargingService:
+    # Servisi bir ChargingRepository örneği ile başlatır.
+    def __init__(self, repository: ChargingRepository):
+        self._repository = repository
+
+    # Yeni bir şarj oturumunu depoya ekleyerek planlar.
+    def plan_session(self, session: ChargingSessionBase) -> ChargingSessionBase:
+        self._repository.add(session)
+        return session
+
+    # Belirtilen ID'ye sahip planlı oturumu başlatır.
+    def start_session(self, session_id: str) -> ChargingSessionBase:
+        session = self._repository.get_by_id(session_id)
+        if session is None:
+            raise ValueError(f"'{session_id}' kimlikli oturum bulunamadı.")
+        session.start_session()
+        return session
+
+    # Devam eden şarj oturumunu tamamlanmış durumuna geçirir.
+    def complete_session(self, session_id: str) -> ChargingSessionBase:
+        session = self._repository.get_by_id(session_id)
+        if session is None:
+            raise ValueError(f"'{session_id}' kimlikli oturum bulunamadı.")
+        session.complete_session()
+        return session
+
+    # Tamamlanmamış bir oturumu iptal eder.
+    def cancel_session(self, session_id: str) -> ChargingSessionBase:
+        session = self._repository.get_by_id(session_id)
+        if session is None:
+            raise ValueError(f"'{session_id}' kimlikli oturum bulunamadı.")
+        if session.status == "completed":
+            raise ValueError("Tamamlanmış bir oturum iptal edilemez.")
+        session.status = "cancelled"
+        return session
+
+    # Belirli bir araca ait tüm şarj oturumlarını listeler.
+    def get_vehicle_sessions(self, vehicle_id: str) -> List[ChargingSessionBase]:
+        return self._repository.filter_by_vehicle(vehicle_id)
+
+    # İptal edilmemiş tüm oturumların toplam maliyetini TL cinsinden hesaplar.
+    def calculate_total_cost(self, battery_capacity_kwh: float = 75.0) -> float:
+        total = sum(
+            s.calculate_cost(battery_capacity_kwh)
+            for s in self._repository.list_all()
+            if s.status != "cancelled"
+        )
+        return round(total, 2)
+
+    # Depodaki tüm oturumlar için özet istatistik raporu üretir.
+    def generate_summary_report(self, battery_capacity_kwh: float = 75.0) -> Dict:
+        sessions = self._repository.list_all()
+        status_counts = {status: 0 for status in ChargingSessionBase.VALID_STATUSES}
+        for s in sessions:
+            status_counts[s.status] += 1
+
+        return {
+            "total_sessions": len(sessions),
+            "status_counts": status_counts,
+            "total_cost_tl": self.calculate_total_cost(battery_capacity_kwh),
+        }
