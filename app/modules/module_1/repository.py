@@ -78,3 +78,63 @@ class VehicleRepository:
             raise FileNotFoundError(f"JSON dosyası bulunamadı: {file_path}")
         except json.JSONDecodeError:
             raise ValueError(f"Geçersiz JSON formatı: {file_path}")
+        
+        # Mevcut bir aracın kaydını repository üzerinde günceller.
+    def update(self, vehicle: VehicleBase):
+        if not isinstance(vehicle, VehicleBase):
+            raise TypeError("Sadece VehicleBase alt sınıfı nesneler güncellenebilir.")
+        if vehicle.vehicle_id not in self._vehicles:
+            raise KeyError(f"Güncellenecek araç bulunamadı: {vehicle.vehicle_id}")
+        self._vehicles[vehicle.vehicle_id] = vehicle
+
+    # Plaka bilgisine göre aracı büyük-küçük harf duyarsız olarak bulur.
+    def get_by_plate(self, plate: str):
+        if not plate or not plate.strip():
+            raise ValueError("Plaka boş olamaz.")
+        target = plate.strip().upper()
+        for vehicle in self._vehicles.values():
+            if vehicle.plate.upper() == target:
+                return vehicle
+        return None
+
+    # Model adında belirtilen anahtar kelimeyi içeren araçları listeler.
+    def search_by_model(self, keyword: str):
+        if not keyword or not keyword.strip():
+            raise ValueError("Arama kelimesi boş olamaz.")
+        key = keyword.strip().lower()
+        return [v for v in self._vehicles.values() if key in v.model.lower()]
+
+    # Batarya seviyesi belirtilen alt ve üst sınırlar arasında olan araçları filtreler.
+    def filter_by_battery_range(self, min_level: float = 0.0, max_level: float = 100.0):
+        if min_level < 0 or max_level > 100 or min_level > max_level:
+            raise ValueError("Geçersiz batarya aralığı.")
+        return [v for v in self._vehicles.values() if min_level <= v.battery_level <= max_level]
+
+    # Tahmini menzili belirtilen kilometrenin üzerinde olan araçları filtreler.
+    def filter_by_min_range(self, min_range_km: float):
+        if min_range_km < 0:
+            raise ValueError("Minimum menzil negatif olamaz.")
+        return [v for v in self._vehicles.values() if v.calculate_range() >= min_range_km]
+
+    # Sadece sefer için müsait olan araçları döndürür.
+    def get_available_vehicles(self):
+        return [v for v in self._vehicles.values() if v.is_available()]
+
+    # Araçları batarya seviyesine göre sıralayarak listeler.
+    def sort_by_battery(self, descending: bool = True):
+        return sorted(self._vehicles.values(), key=lambda v: v.battery_level, reverse=descending)
+
+    # Araçları tahmini menzillerine göre sıralayarak listeler.
+    def sort_by_range(self, descending: bool = True):
+        return sorted(self._vehicles.values(), key=lambda v: v.calculate_range(), reverse=descending)
+
+    # Belirtilen türdeki en yüksek bataryalı aracı döndürür.
+    def get_highest_battery_by_type(self, vehicle_type: str):
+        filtered = self.filter_by_type(vehicle_type)
+        if not filtered:
+            return None
+        return max(filtered, key=lambda v: v.battery_level)
+
+    # Repository içindeki tüm araç kayıtlarını temizler.
+    def clear(self):
+        self._vehicles.clear()
