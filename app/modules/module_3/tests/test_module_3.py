@@ -183,7 +183,7 @@ class TestTripService(unittest.TestCase):
         trip = self.service.create_trip("TRP030", "EV01", "Ahmet", 30.0, "2026-12-08", "delivery", 5)
         self.assertEqual(trip.status, "planned")
         self.service.start_trip("TRP030")
-        self.assertEqual(self.service.get_trip("TRP030").status, "in_progress")
+        self.assertEqual(self.service.get_trip("TRP030").status, "active")
         self.service.complete_trip("TRP030")
         self.assertEqual(self.service.get_trip("TRP030").status, "completed")
 

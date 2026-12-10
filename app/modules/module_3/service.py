@@ -132,14 +132,14 @@ class TripService:
     def start_trip(self, trip_id):
         trip = self.repository.get_by_id(trip_id)
         if trip.status != "planned":
-            raise InvalidTripStatusError(trip.status, "in_progress")
-        trip.status = "in_progress"
+            raise InvalidTripStatusError(trip.status, "active")
+        trip.status = "active"
         return self.repository.update(trip)
 
     # Devam eden bir seferi tamamlar
     def complete_trip(self, trip_id):
         trip = self.repository.get_by_id(trip_id)
-        if trip.status != "in_progress":
+        if trip.status != "active":
             raise InvalidTripStatusError(trip.status, "completed")
         trip.status = "completed"
         return self.repository.update(trip)
