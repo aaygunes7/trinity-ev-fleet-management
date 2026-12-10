@@ -5,6 +5,7 @@ from app.modules.module_2.repository import ChargingRepository
 from app.modules.module_3.service import TripService
 
 
+# Araç, sefer ve şarj modüllerini tek bir akışta birleştiren entegrasyon senaryosunu çalıştırır.
 def main():
     print("=== ELEKTRİKLİ ARAÇ FİLO YÖNETİM SİSTEMİ (ENTEGRASYON) ===\n")
 
@@ -14,7 +15,7 @@ def main():
     charging_service = ChargingService(charging_repo)
     trip_service = TripService()
 
-    # 1. Adım: Araç sisteme kaydedilir (Module 1 - Vehicle)
+    # 1. Adım: Araç sisteme kaydedilir (Modül 1 - Araç Yönetimi)
     car = ElectricCar(
         vehicle_id="V001",
         plate="34ABC123",
@@ -26,9 +27,9 @@ def main():
     vehicle_service.add_vehicle(car)
     print(f"[1] Araç kaydedildi: {car.vehicle_id} | {car.model} | Batarya: %{car.battery_level}")
 
-    # 2. Adım: Sefer öncesi aracın uygunluğu ve batarya seviyesi kontrol edilir (Module 3 -> Module 1)
-    if car.status != "available":
-        print(f"Araç sefer için uygun değil. Mevcut durum: {car.status}")
+    # 2. Adım: Sefer öncesi aracın uygunluğu ve batarya seviyesi kontrol edilir (Modül 3 -> Modül 1)
+    if not car.is_available():
+        print(f"Araç sefer için uygun değil. Durum: {car.status}, Batarya: %{car.battery_level}")
         return
 
     available_kwh = car.battery_capacity_kwh * (car.battery_level / 100.0)
@@ -46,7 +47,7 @@ def main():
     trip_service.start_trip(trip.trip_id)
     print(f"[2] Sefer başlatıldı: {trip.trip_id} | Araç durumu: {car.status}")
 
-    # 3. Adım: Sefer tamamlanır, batarya düşürülür ve düşükse şarj planlanır (Module 3 -> Module 2)
+    # 3. Adım: Sefer tamamlanır ve tüketime göre aracın bataryası düşürülür (Modül 3 -> Modül 1)
     trip_service.complete_trip(trip.trip_id)
     consumed_kwh = trip.calculate_battery_consumption()
     consumed_percent = (consumed_kwh / car.battery_capacity_kwh) * 100.0
@@ -57,24 +58,26 @@ def main():
         f"| Kalan batarya: %{car.battery_level}"
     )
 
+    # 4. Adım: Batarya seviyesi düşükse şarj oturumu planlanır ve tamamlanır (Modül 3 -> Modül 2)
     if car.battery_level < 25.0:
         session = FastChargingSession(
             session_id="CHG-100",
             vehicle_id=car.vehicle_id,
-            station_id="ST-DC-01",
-            initial_soc=car.battery_level,
-            target_soc=80.0,
-            battery_capacity_kwh=car.battery_capacity_kwh,
+            station_name="ST-DC-01",
+            session_date="2026-12-10",
+            start_level=car.battery_level,
+            target_level=80.0,
         )
         charging_service.schedule_session(session)
         vehicle_service.change_status(car.vehicle_id, "charging")
         charging_service.start_session(session.session_id)
         charging_service.complete_session(session.session_id)
-        car.battery_level = session.target_soc
+        car.battery_level = session.target_level
         vehicle_service.change_status(car.vehicle_id, "available")
+        cost = session.calculate_cost(car.battery_capacity_kwh)
         print(
             f"[4] Düşük batarya nedeniyle şarj tamamlandı: {session.session_id} "
-            f"| Yeni batarya: %{car.battery_level} | Maliyet: {session.calculate_cost()} TL"
+            f"| Yeni batarya: %{car.battery_level} | Maliyet: {cost} TL"
         )
 
 
