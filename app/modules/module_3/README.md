@@ -8,7 +8,7 @@ Elektrikli araç filosu projesi için hazırlanan sefer yönetim modülü. Sefer
 - `implementations.py`: `DeliveryTrip`, `PassengerTrip` ve `ServiceTrip` sınıfları.
 - `exceptions.py`: Modül için özel hata sınıfları.
 - `validators.py`: ID, tarih, mesafe ve batarya kontrolleri.
-- `repository.py`: Seferleri listede tutma, silme ve filtreleme.
+- `repository.py`: Seferleri saklama, silme ve filtreleme.
 - `storage.py`: Seferleri JSON dosyasına kaydetme/okuma ve CSV alma.
 - `service.py`: Sefer başlatma, tamamlama, iptal etme, çakışma kontrolü ve işlem geçmişi.
 - `analytics.py`: Toplam mesafe, batarya tüketimi ve maliyet hesapları.
@@ -19,3 +19,9 @@ Elektrikli araç filosu projesi için hazırlanan sefer yönetim modülü. Sefer
 Demo menüsü için:
 ```bash
 python -m app.modules.module_3.demo
+```
+
+Testleri çalıştırmak için:
+```bash
+python -m unittest discover -s app/modules/module_3/tests -v
+```

@@ -1,27 +1,35 @@
 from abc import ABC, abstractmethod
 
-# tüm sefer türleri için soyut temel sınıf
+
+# Tüm sefer türleri için soyut temel sınıf
 class TripBase(ABC):
     VALID_STATUSES = ("planned", "active", "completed", "cancelled")
 
-    # kurucu method
+    # Kurucu metot
     def __init__(self, trip_id, vehicle_id, driver_name, distance_km, trip_date, status="planned"):
         self._trip_id = trip_id
-        self._vehicle_id = vehicle_id
+        self.vehicle_id = vehicle_id
         self.driver_name = driver_name
         self.distance_km = distance_km
-        self._trip_date = trip_date
+        self.trip_date = trip_date
         self.status = status
 
-    # Yolculuk idsini döndürür
+    # Yolculuk ID bilgisini döndürür
     @property
     def trip_id(self):
         return self._trip_id
 
-    # Araç id döndürür
+    # Araç ID bilgisini döndürür
     @property
     def vehicle_id(self):
         return self._vehicle_id
+
+    # Araç ID bilgisini doğrulayarak atar
+    @vehicle_id.setter
+    def vehicle_id(self, value):
+        if not isinstance(value, str) or not value.strip():
+            raise ValueError("Araç ID boş olamaz.")
+        self._vehicle_id = value.strip()
 
     # Sürücü adını döndürür
     @property
@@ -35,15 +43,15 @@ class TripBase(ABC):
             raise ValueError("Sürücü adı boş olamaz.")
         self._driver_name = value.strip()
 
-    # Sefer mesafesini döndürür.
+    # Sefer mesafesini döndürür
     @property
     def distance_km(self):
         return self._distance_km
 
-    # Sefer mesafesini doğrulayarak atar.
+    # Sefer mesafesini doğrulayarak atar
     @distance_km.setter
     def distance_km(self, value):
-        if not isinstance(value, (int, float)) or value <= 0:
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or value <= 0:
             raise ValueError("Mesafe 0'dan büyük bir sayı olmalıdır.")
         self._distance_km = value
 
@@ -51,6 +59,13 @@ class TripBase(ABC):
     @property
     def trip_date(self):
         return self._trip_date
+
+    # Sefer tarihini doğrulayarak atar
+    @trip_date.setter
+    def trip_date(self, value):
+        if not self.validate_date_format(value):
+            raise ValueError("Tarih YYYY-MM-DD formatında olmalıdır.")
+        self._trip_date = value
 
     # Sefer durumunu döndürür
     @property
@@ -74,25 +89,25 @@ class TripBase(ABC):
     def get_trip_summary(self):
         pass
 
-    #Sefer başlatma 
+    # Seferi başlatır
     def start(self):
         if self.status != "planned":
             raise ValueError("Sadece planlanmış seferler başlatılabilir.")
         self.status = "active"
 
-    # Seferi tamamlama
+    # Seferi tamamlar
     def complete(self):
         if self.status != "active":
             raise ValueError("Sadece aktif seferler tamamlanabilir.")
         self.status = "completed"
 
-    #Seferi iptal etme 
+    # Seferi iptal eder
     def cancel(self):
         if self.status == "completed":
             raise ValueError("Tamamlanmış sefer iptal edilemez.")
         self.status = "cancelled"
 
-    # Seferin bilgilerini sözlük larak döndürür
+    # Seferin bilgilerini sözlük olarak döndürür
     def to_dict(self):
         return {
             "trip_id": self.trip_id,
@@ -100,15 +115,15 @@ class TripBase(ABC):
             "driver_name": self.driver_name,
             "distance_km": self.distance_km,
             "trip_date": self.trip_date,
-            "status": self.status
+            "status": self.status,
         }
-    
+
     # Geçerli sefer durumlarını döndürür
     @classmethod
     def get_valid_statuses(cls):
         return cls.VALID_STATUSES
 
-    #tarihin geçerliliğini kontrol eder
+    # Tarihin YYYY-MM-DD formatında olduğunu kontrol eder
     @staticmethod
     def validate_date_format(date_str):
         if not isinstance(date_str, str):

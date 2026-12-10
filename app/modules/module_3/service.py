@@ -163,7 +163,7 @@ class TripService:
     # JSON dosyasındaki seferleri depoya yükler
     def load_all(self, file_path=None):
         return self.storage.load_into_repository(self.repository, file_path)
-    
+
     # Yapılan işlemleri geçmiş listesine kaydeder
     def _record_action(self, action, trip_id, details=""):
         self._audit_log.append({
@@ -271,3 +271,21 @@ class TripService:
         count = self.storage.export_to_csv(trips, file_path)
         self._record_action("export_csv", "ALL", f"{count} sefer dışa aktarıldı: {file_path}")
         return count
+
+    # Belirli bir sürücüye ait seferleri listeler
+    def list_trips_by_driver(self, driver_name):
+        return self.repository.find_by_driver(driver_name)
+
+    # Belirli tarih aralığındaki seferler için özet rapor üretir
+    def generate_date_range_report(self, start_date, end_date):
+        trips = self.repository.find_by_date_range(start_date, end_date)
+        total_km = round(sum(t.distance_km for t in trips), 2)
+        total_kwh = round(sum(t.calculate_battery_consumption() for t in trips), 2)
+        return {
+            "start_date": start_date,
+            "end_date": end_date,
+            "trip_count": len(trips),
+            "total_distance_km": total_km,
+            "total_battery_kwh": total_kwh,
+            "summaries": [t.get_trip_summary() for t in trips],
+        }
