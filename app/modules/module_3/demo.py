@@ -40,13 +40,8 @@ def load_sample_trips(service):
 
 # Tek bir seferin özet bilgisini ekrana yazdırır
 def print_trip(trip):
-    data = trip.to_dict()
     kwh = trip.calculate_battery_consumption()
-    print(
-        f"[{trip.trip_id}] Tür: {data.get('trip_type')} | Araç: {trip.vehicle_id} | "
-        f"Sürücü: {trip.driver_name} | Mesafe: {trip.distance_km} km | "
-        f"Tarih: {trip.trip_date} | Durum: {trip.status} | Batarya: {kwh} kWh"
-    )
+    print(f"{trip.get_trip_summary()} | Araç: {trip.vehicle_id} | Tarih: {trip.trip_date} | Durum: {trip.status} | Batarya: {kwh} kWh")
 
 
 # Kullanıcıdan bilgi alarak yeni sefer oluşturur

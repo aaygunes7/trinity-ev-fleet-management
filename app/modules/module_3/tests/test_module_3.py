@@ -240,6 +240,18 @@ class TestTripService(unittest.TestCase):
         self.assertEqual(len(result["created"]), 1)
         self.assertEqual(len(result["failed"]), 1)
 
+    # Araç/tarih güncelleme, sürücü listeleme ve tarih aralığı raporunu test eder
+    def test_reassign_reschedule_and_reports(self):
+        self.service.create_trip("TRP038", "EV07", "Kemal", 45.0, "2026-12-08", "delivery", 5)
+        self.service.reassign_vehicle("TRP038", "EV08")
+        self.service.reschedule_trip("TRP038", "2026-12-09")
+        self.assertEqual(self.service.get_trip("TRP038").vehicle_id, "EV08")
+        self.assertEqual(self.service.get_trip("TRP038").trip_date, "2026-12-09")
+        self.assertEqual(len(self.service.list_trips_by_driver("Kemal")), 1)
+        report = self.service.generate_date_range_report("2026-12-08", "2026-12-10")
+        self.assertEqual(report["trip_count"], 1)
+        self.assertEqual(len(report["summaries"]), 1)
+
 
 # TripAnalytics istatistik ve maliyet hesaplarını test eden sınıf
 class TestTripAnalytics(unittest.TestCase):
