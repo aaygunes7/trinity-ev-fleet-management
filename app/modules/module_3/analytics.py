@@ -37,7 +37,7 @@ class TripAnalytics:
     def get_status_distribution(self):
         counts = {
             "planned": 0,
-            "in_progress": 0,
+            "active": 0,
             "completed": 0,
             "cancelled": 0,
         }

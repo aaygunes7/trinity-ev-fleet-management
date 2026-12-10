@@ -102,7 +102,7 @@ class TripRepository:
 
     # Planlanan veya devam eden aktif seferleri döndürür
     def find_active_trips(self):
-        return [trip for trip in self._trips.values() if trip.status in ("planned", "in_progress")]
+        return [trip for trip in self._trips.values() if trip.status in ("planned", "active")]
 
     # Aynı aracın aynı tarihte iptal edilmemiş başka bir seferi olup olmadığını kontrol eder
     def has_vehicle_conflict(self, vehicle_id, trip_date, exclude_trip_id=None):
