@@ -7,67 +7,62 @@ from .implementations import (
 from .repository import ChargingRepository
 
 
-def run_demo() -> None:
-    print("=== ELEKTRİKLİ ARAÇ FİLO YÖNETİMİ - MODÜL 2 DEMO ===\n")
+def run_demo():
+    repo = ChargingRepository()
+    service = ChargingService(repo)
 
-    # 1. Veri deposu ve servis katmanını başlat
-    repository = ChargingRepository()
-    service = ChargingService(repository)
-
-    # 2. Farklı şarj türlerinde oturumlar oluştur
+    # 1. Farklı şarj oturumları oluştur
     slow_session = SlowChargingSession(
         session_id="CHG-001",
         vehicle_id="EV-101",
-        station_id="ST-AC-01",
-        initial_soc=20.0,
-        target_soc=80.0,
-        battery_capacity_kwh=60.0,
+        station_name="Merkez Otopark AC",
+        session_date="2026-12-08",
+        start_level=20.0,
+        target_level=80.0,
     )
 
     fast_session = FastChargingSession(
         session_id="CHG-002",
         vehicle_id="EV-102",
-        station_id="ST-DC-05",
-        initial_soc=15.0,
-        target_soc=90.0,
-        battery_capacity_kwh=75.0,
+        station_name="Otoyol DC Hızlı",
+        session_date="2026-12-08",
+        start_level=15.0,
+        target_level=85.0,
     )
 
     solar_session = SolarChargingSession(
         session_id="CHG-003",
         vehicle_id="EV-101",
-        station_id="ST-SOLAR-02",
-        initial_soc=30.0,
-        target_soc=85.0,
-        battery_capacity_kwh=60.0,
-        solar_ratio=0.75,
+        station_name="Güneş Enerjili İstasyon",
+        session_date="2026-12-08",
+        start_level=30.0,
+        target_level=90.0,
     )
 
-    # 3. Oturumları sisteme planla (ekle)
+    # 2. Oturumları servis üzerinden planla
     for session in (slow_session, fast_session, solar_session):
-        service.schedule_session(session)
-        print(f"[PLANLANDI] {session.session_id} -> Araç: {session.vehicle_id}")
+        service.plan_session(session)
 
-    print("\n--- Oturum Durum Geçişleri ---")
-    # 4. Oturumları başlat ve tamamla
+    # 3. Durum geçişlerini test et
     service.start_session("CHG-001")
-    print(f"[BAŞLATILDI] CHG-001 | Durum: {slow_session.status}")
+    service.complete_session("CHG-001")
 
     service.start_session("CHG-002")
-    service.complete_session("CHG-002")
-    print(f"[TAMAMLANDI] CHG-002 | Durum: {fast_session.status}")
+    service.cancel_session("CHG-003")
 
-    # 5. Araç bazlı geçmiş sorgulama
-    print("\n--- EV-101 Aracı Şarj Geçmişi ---")
-    ev101_history = service.get_vehicle_history("EV-101")
-    for s in ev101_history:
-        print(f"- {s.session_id} | Maliyet: {s.calculate_cost()} TL")
+    # 4. Oturum detaylarını, tahmini süre ve maliyetleri yazdır
+    print("=== ŞARJ OTURUMLARI ===")
+    for s in repo.list_all():
+        duration = s.calculate_estimated_duration(battery_capacity_kwh=75.0)
+        cost = s.calculate_cost(battery_capacity_kwh=75.0)
+        print(f"{s} | Süre: {duration} dk | Maliyet: {cost} TL")
 
-    # 6. Sistem özet raporu
-    print("\n--- Genel Özet Raporu ---")
-    report = service.generate_summary_report()
-    for key, value in report.items():
-        print(f"{key}: {value}")
+    # 5. Özet raporu yazdır
+    print("\n=== ÖZET RAPOR ===")
+    report = service.generate_summary_report(battery_capacity_kwh=75.0)
+    print(f"Toplam Oturum: {report['total_sessions']}")
+    print(f"Durum Dağılımı: {report['status_counts']}")
+    print(f"Toplam Maliyet (İptaller Hariç): {report['total_cost_tl']} TL")
 
 
 if __name__ == "__main__":
