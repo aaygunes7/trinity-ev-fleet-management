@@ -1,11 +1,7 @@
-$repoUrl = (git remote get-url origin) -replace '\.git$', ''
-@"
 Ekip No ve Adı: 29 - TRİNİTY
-GitHub Repo: $repoUrl
+GitHub Repo: https://github.com/aaygunes7/trinity-ev-fleet-management
 
 Üyeler:
 - Talha Efe May: TalhaEfe07
 - Muhammet Emin Gürbüz: egurbuz565-spec
 - Abdul Hamit Aygüneş: aaygunes7
-"@ | Set-Content "github.txt" -Encoding UTF8
-notepad github.txt
