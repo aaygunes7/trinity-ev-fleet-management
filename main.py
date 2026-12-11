@@ -1,4 +1,4 @@
-from app.modules.module_1.implementations import ElectricCar, VehicleService
+﻿from app.modules.module_1.implementations import ElectricCar, VehicleService
 from app.modules.module_1.repository import VehicleRepository
 from app.modules.module_2.implementations import ChargingService, FastChargingSession
 from app.modules.module_2.repository import ChargingRepository
@@ -68,7 +68,7 @@ def main():
             start_level=car.battery_level,
             target_level=80.0,
         )
-        charging_service.schedule_session(session)
+        charging_service.plan_session(session)
         vehicle_service.change_status(car.vehicle_id, "charging")
         charging_service.start_session(session.session_id)
         charging_service.complete_session(session.session_id)
